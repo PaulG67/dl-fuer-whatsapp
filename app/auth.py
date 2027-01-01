@@ -20,6 +20,8 @@ PUBLIC_ENDPOINTS = {
     "setup_post",
     "oidc_start",
     "oidc_callback",
+    "manifest",
+    "service_worker",
     "static",
 }
 
@@ -85,7 +87,14 @@ def require_login():
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Bitte anmelden", "login": True}), 401
-    return redirect(url_for("login", next=request.path))
+    return redirect(url_for("login", next=_request_target()))
+
+
+def _request_target() -> str:
+    target = request.path or "/"
+    if request.query_string:
+        target += "?" + request.query_string.decode("utf-8", errors="replace")
+    return target
 
 
 def session_payload() -> dict:

@@ -8,7 +8,7 @@ import os
 from datetime import timedelta
 from mimetypes import guess_type
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.auth import current_user, login_user, logout_user, require_login, secret_key, session_payload
@@ -24,6 +24,7 @@ from app.config import (
 from app.convert import FORMAT_LABELS, tools_ok
 from app.fetch import probe
 from app.history import delete_entry, file_for, list_history
+from app.ios_shortcut import shortcut_plist
 from app.jobs import get_job, start_job
 from app.oidc import (
     OidcError,
@@ -89,9 +90,42 @@ def create_app() -> Flask:
             "version": APP_VERSION,
         }
 
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return send_file(
+            "static/manifest.webmanifest",
+            mimetype="application/manifest+json",
+            max_age=0,
+        )
+
+    @app.get("/sw.js")
+    def service_worker():
+        response = send_file("static/sw.js", mimetype="application/javascript", max_age=0)
+        response.headers["Service-Worker-Allowed"] = "/"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/")
     def index():
         return render_template("index.html", version=APP_VERSION)
+
+    @app.route("/share", methods=["GET", "POST"])
+    def share():
+        return redirect(_share_target_url())
+
+    @app.get("/ios-shortcut")
+    def ios_shortcut():
+        settings = load_settings()
+        base = (settings.get("public_url") or request.url_root).rstrip("/")
+        payload = shortcut_plist(base)
+        return Response(
+            payload,
+            mimetype="application/x-apple-shortcut",
+            headers={
+                "Content-Disposition": "attachment; filename=Video-fuer-WhatsApp.shortcut",
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.route("/setup", methods=["GET", "POST"])
     def setup():
@@ -167,6 +201,7 @@ def create_app() -> Flask:
             "nonce": pkce["nonce"],
             "verifier": pkce["verifier"],
             "redirect_uri": _redirect_uri(settings),
+            "next": _safe_next(request.args.get("next")),
         }
         return redirect(
             authorization_url(
@@ -212,12 +247,13 @@ def create_app() -> Flask:
             str(claims.get("email") or ""),
             str(claims.get("preferred_username") or claims.get("username") or ""),
         )
+        next_url = _safe_next(stored.get("next"))
         session.pop("oidc", None)
         if not user or not user.get("enabled", True):
             return _login_error("Dieser Pocket-ID-Benutzer ist in Video-für-WhatsApp nicht angelegt.")
         bind_oidc(user, str(claims.get("sub") or ""))
         login_user(user)
-        return redirect(url_for("index"))
+        return redirect(next_url)
 
     @app.get("/api/session")
     def api_session():
@@ -424,6 +460,22 @@ def _safe_next(value: str | None) -> str:
     if not text.startswith("/") or text.startswith("//"):
         return "/"
     return text
+
+
+def _share_target_url() -> str:
+    values = {
+        "url": (request.values.get("url") or "").strip(),
+        "text": (request.values.get("text") or "").strip(),
+        "title": (request.values.get("title") or "").strip(),
+    }
+    raw = values["url"] or values["text"] or values["title"]
+    if not raw:
+        return url_for("index")
+    try:
+        link = extract_url(raw)
+    except ValueError:
+        link = raw
+    return url_for("index", url=link)
 
 
 def _redirect_uri(settings: dict) -> str:

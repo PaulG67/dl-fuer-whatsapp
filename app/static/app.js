@@ -32,6 +32,32 @@ function isIos() {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
+function sharedLinkFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get("url") || params.get("text") || params.get("title") || "";
+  if (!raw) return "";
+  const match = raw.match(/https?:\/\/[^\s<>"']+/i);
+  return (match ? match[0] : raw).replace(/[.,);\]>"']+$/, "");
+}
+
+function applySharedLink() {
+  const link = sharedLinkFromLocation();
+  if (!link) return;
+  $("url").value = link;
+  setStatus("Link übernommen.", "ok");
+  if (window.history && window.history.replaceState) {
+    window.history.replaceState({}, "", "/");
+  }
+}
+
+function setupShareHelp() {
+  const target = $("share-open-url");
+  if (target) target.textContent = window.location.origin + "/?text=";
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
 function setStatus(text, kind) {
   const el = $("status");
   el.textContent = text || "";
@@ -565,4 +591,6 @@ $("save-own-password").addEventListener("click", async () => {
   }
 });
 
+setupShareHelp();
+applySharedLink();
 loadSession().then(loadSettings).catch((err) => setStatus(err.message, "err"));

@@ -13,7 +13,7 @@
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/static/icon.png" type="image/png" sizes="180x180" />
   <link rel="apple-touch-icon" href="/static/icon.png" sizes="180x180" />
-  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/static/styles.css?v={{ version }}" />
 </head>
 <body>
@@ -67,6 +67,15 @@
       <section id="tab-load">
         <div class="card">
           <p class="hint">Kopiere den Link eines Videos, das dir gefällt, zum Beispiel von Instagram, TikTok, YouTube oder Facebook. Die App lädt nur diesen einen Beitrag.</p>
+          <div class="hint share-help" id="share-help">
+            <strong>Aus Instagram teilen</strong>
+            <p>Auf Android die App zum Home-Bildschirm hinzufügen. Danach erscheint sie im Teilen-Menü und der Link landet direkt im Feld.</p>
+            <p>Auf dem iPhone lässt Apple Webseiten nicht ins Teilen-Menü. Ein Kurzbefehl schon: einmal einrichten, danach in Instagram <em>Teilen → Video-für-WhatsApp</em>.</p>
+            <div class="toolbar">
+              <a class="btn" id="ios-shortcut" href="/ios-shortcut">Kurzbefehl laden</a>
+            </div>
+            <p>Falls das iPhone die Datei nicht öffnet: Kurzbefehle → + → Name Video-für-WhatsApp → Im Teilen-Menü anzeigen → URLs und Text. Dann „URL codieren“ mit der Kurzbefehl-Eingabe, danach „URLs öffnen“ mit <code id="share-open-url"></code> plus der codierten Eingabe.</p>
+          </div>
           <div class="stack">
             <label for="url">Link
               <textarea id="url" placeholder="https://www.instagram.com/reel/…" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>

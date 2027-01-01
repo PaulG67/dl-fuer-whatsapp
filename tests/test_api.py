@@ -27,6 +27,9 @@ def test_health_and_setup_gate(tmp_path, monkeypatch):
     page = client.get("/", follow_redirects=False)
     assert page.status_code in {302, 303}
     assert "/setup" in page.headers["Location"]
+    shared = client.get("/share?url=https://youtu.be/abcdefghijk", follow_redirects=False)
+    assert shared.status_code in {302, 303}
+    assert "/setup" in shared.headers["Location"]
     blocked = client.get("/api/settings")
     assert blocked.status_code == 401
 
@@ -56,9 +59,19 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert b"--accent: #0f7d96" in css.data
-    manifest = client.get("/static/manifest.webmanifest")
+    manifest = client.get("/manifest.webmanifest")
     assert manifest.status_code == 200
-    assert "standalone" in manifest.get_data(as_text=True)
+    body = manifest.get_data(as_text=True)
+    assert "standalone" in body
+    assert "share_target" in body
+    shared = client.get("/share?text=Schau+https://www.instagram.com/reel/AbCdEf/", follow_redirects=False)
+    assert shared.status_code in {302, 303}
+    assert "instagram.com/reel/AbCdEf" in shared.headers["Location"]
+    opened = client.get(shared.headers["Location"])
+    assert opened.status_code == 200
+    shortcut = client.get("/ios-shortcut")
+    assert shortcut.status_code == 200
+    assert b"WFWorkflowActions" in shortcut.data
 
 
 def test_rejects_bad_url(tmp_path, monkeypatch):
@@ -90,6 +103,11 @@ def test_password_login_can_be_disabled(tmp_path, monkeypatch):
     assert "Pocket ID" in denied.get_data(as_text=True)
     ok = client.post("/login", data={"username": "admin", "password": "geheim123"}, follow_redirects=False)
     assert ok.status_code in {302, 303}
+    client.post("/logout")
+    blocked = client.get("/share?url=https://youtu.be/abcdefghijk", follow_redirects=False)
+    assert blocked.status_code in {302, 303}
+    assert "/login" in blocked.headers["Location"]
+    assert "youtu.be" in blocked.headers["Location"]
 
 
 def test_job_with_mocks(tmp_path, monkeypatch):
