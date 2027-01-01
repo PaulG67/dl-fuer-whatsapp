@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>dl-fuer-whatsapp</Name>
+  <Repository>ghcr.io/paulg67/dl-fuer-whatsapp:latest</Repository>
+  <Registry>https://github.com/users/PaulG67/packages/container/package/dl-fuer-whatsapp</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/PaulG67/dl-fuer-whatsapp/issues</Support>
+  <Project>https://github.com/PaulG67/dl-fuer-whatsapp</Project>
+  <Overview>Videos von oeffentlichen Links laden, zum Beispiel Instagram, TikTok, YouTube oder Facebook. Die Datei laesst sich als WhatsApp-MP4, hohe Qualitaet, Original oder nur Ton speichern und auf dem Handy teilen.&#13;
+&#13;
+SETUP: bash &lt;(curl -fsSL https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/main/unraid/install-template.sh)&#13;
+Danach Docker - Container hinzufuegen - Template dl-fuer-whatsapp.&#13;
+Updates: Docker - dl-fuer-whatsapp - Force Update. Neue Felder nur mit Edit - Apply. Nicht ins Internet freigeben.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8797]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/main/unraid/my-dl-fuer-whatsapp.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/main/icon.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled></DateInstalled>
+  <DonateText></DonateText>
+  <DonateLink></DonateLink>
+  <Requires>Download-Ordner mit Schreibzugriff. ffmpeg ist im Image enthalten.</Requires>
+  <Config Name="WebUI Port" Target="8797" Default="8797" Mode="tcp" Description="Web-Oberflaeche. Container-Port bleibt 8797, hier nur der Host-Port." Type="Port" Display="always" Required="true" Mask="false">8797</Config>
+  <Config Name="Downloads" Target="/downloads" Default="/mnt/user/appdata/dl-fuer-whatsapp/downloads" Mode="rw" Description="Hier landen die fertigen Videos." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/dl-fuer-whatsapp/downloads</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/dl-fuer-whatsapp" Mode="rw" Description="Einstellungen, Verlauf und optionale cookies.txt" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/dl-fuer-whatsapp</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User-ID (Unraid nobody = 99)" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group-ID (Unraid users = 100)" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="TZ" Target="TZ" Default="Europe/Zurich" Mode="" Description="Zeitzone" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Zurich</Config>
+  <Config Name="PORT" Target="PORT" Default="8797" Mode="" Description="Interner Port, unveraendert lassen" Type="Variable" Display="advanced" Required="false" Mask="false">8797</Config>
+</Container>
