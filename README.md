@@ -79,7 +79,9 @@ Im LAN darf der Issuer eine private HTTP-Adresse sein. Sonst HTTPS.
 3. Format wählen und **Herunterladen**
 4. **Datei speichern** oder **An WhatsApp teilen**
 
-Auf dem Handy kann der Browser die Datei an WhatsApp übergeben, wenn die Seite über HTTPS läuft. Im normalen Heimnetz speichert **Teilen** die Datei; danach in WhatsApp als Anhang senden.
+Auf dem iPhone und anderen Handys kann der Browser die Datei an WhatsApp übergeben, wenn die Seite über HTTPS läuft. Im normalen Heimnetz speichert **Teilen** die Datei; danach in WhatsApp als Anhang senden.
+
+Auf dem iPhone: Seite in Safari öffnen, **Teilen → Zum Home-Bildschirm**. Die App startet dann ohne Browserleiste und nutzt die untere Navigation.
 
 Manche Beiträge brauchen deine eigene Anmeldung. Dann in den Einstellungen eine `cookies.txt` aus dem Browser ablegen.
 

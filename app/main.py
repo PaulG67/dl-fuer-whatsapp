@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 import os
 from datetime import timedelta
 from mimetypes import guess_type
@@ -64,6 +65,7 @@ def create_app() -> Flask:
         except OSError:
             logger.warning("Ordner nicht angelegt: %s", path)
 
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
     app = Flask(__name__)
     app.secret_key = secret_key()
     app.permanent_session_lifetime = timedelta(days=14)

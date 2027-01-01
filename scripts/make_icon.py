@@ -4,11 +4,12 @@ import struct
 import zlib
 from pathlib import Path
 
-W = H = 128
-BG = (26, 36, 24, 255)
-GOLD = (231, 184, 74, 255)
-CREAM = (244, 239, 230, 255)
-GREEN = (31, 122, 77, 255)
+W = H = 180
+BG = (16, 24, 32, 255)
+GOLD = (15, 125, 150, 255)
+CREAM = (215, 226, 234, 255)
+GREEN = (15, 125, 150, 255)
+PLAY = (244, 251, 252, 255)
 
 img = [[(0, 0, 0, 0) for _ in range(W)] for _ in range(H)]
 
@@ -18,7 +19,7 @@ def setp(x: int, y: int, color: tuple[int, int, int, int]) -> None:
         img[y][x] = color
 
 
-def inside_round(x: int, y: int, radius: int = 28) -> bool:
+def inside_round(x: int, y: int, radius: int = 40) -> bool:
     if radius <= x < W - radius and 0 <= y < H:
         return True
     if radius <= y < H - radius and 0 <= x < W:
@@ -68,17 +69,17 @@ for y in range(H):
         if inside_round(x, y):
             setp(x, y, BG)
 
-round_rect(22, 30, 84, 56, 12, GOLD)
-for y in range(46, 71):
-    t = (y - 46) / 24
-    x0 = 54
-    x1 = 54 + int(22 * (1 - abs(2 * t - 1)))
+round_rect(32, 40, 116, 78, 16, GOLD)
+for y in range(62, 97):
+    t = (y - 62) / 34
+    x0 = 76
+    x1 = 76 + int(30 * (1 - abs(2 * t - 1)))
     for x in range(x0, x1 + 1):
-        setp(x, y, BG)
-round_rect(34, 94, 60, 16, 8, CREAM)
-line(46, 102, 74, 102, GREEN, 2)
-line(68, 96, 76, 102, GREEN, 2)
-line(68, 108, 76, 102, GREEN, 2)
+        setp(x, y, PLAY)
+round_rect(48, 132, 84, 22, 10, CREAM)
+line(64, 143, 104, 143, GREEN, 3)
+line(96, 135, 108, 143, GREEN, 3)
+line(96, 151, 108, 143, GREEN, 3)
 
 raw = bytearray()
 for row in img:

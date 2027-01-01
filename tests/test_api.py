@@ -46,7 +46,17 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     assert again.json["default_format"] == "mp4"
     page = client.get("/")
     assert page.status_code == 200
-    assert "Video-für-WhatsApp" in page.get_data(as_text=True)
+    html = page.get_data(as_text=True)
+    assert "Video-für-WhatsApp" in html
+    assert "viewport-fit=cover" in html
+    assert "/static/styles.css" in html
+    assert "/static/app.js" in html
+    css = client.get("/static/styles.css")
+    assert css.status_code == 200
+    assert b"--accent: #0f7d96" in css.data
+    manifest = client.get("/static/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert "standalone" in manifest.get_data(as_text=True)
 
 
 def test_rejects_bad_url(tmp_path, monkeypatch):
