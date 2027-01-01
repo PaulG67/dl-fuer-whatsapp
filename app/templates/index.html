@@ -67,15 +67,6 @@
       <section id="tab-load">
         <div class="card">
           <p class="hint">Kopiere den Link eines Videos, das dir gefällt, zum Beispiel von Instagram, TikTok, YouTube oder Facebook. Die App lädt nur diesen einen Beitrag.</p>
-          <div class="hint share-help" id="share-help">
-            <strong>Aus Instagram teilen</strong>
-            <p>Auf Android die App zum Home-Bildschirm hinzufügen. Danach erscheint sie im Teilen-Menü und der Link landet direkt im Feld.</p>
-            <p>Auf dem iPhone lässt Apple Webseiten nicht ins Teilen-Menü. Ein Kurzbefehl schon: einmal einrichten, danach in Instagram <em>Teilen → Video-für-WhatsApp</em>.</p>
-            <div class="toolbar">
-              <a class="btn" id="ios-shortcut" href="/ios-shortcut">Kurzbefehl laden</a>
-            </div>
-            <p>Falls das iPhone die Datei nicht öffnet: Kurzbefehle → + → Name Video-für-WhatsApp → Im Teilen-Menü anzeigen → URLs und Text. Dann „URL codieren“ mit der Kurzbefehl-Eingabe, danach „URLs öffnen“ mit <code id="share-open-url"></code> plus der codierten Eingabe.</p>
-          </div>
           <div class="stack">
             <label for="url">Link
               <textarea id="url" placeholder="https://www.instagram.com/reel/…" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
@@ -168,6 +159,15 @@
               <button type="button" id="save-cookies">Cookies speichern</button>
               <button type="button" class="danger" id="clear-cookies">Cookies entfernen</button>
             </div>
+          </section>
+          <section class="card" id="shortcut-settings">
+            <h2>iPhone-Kurzbefehl</h2>
+            <p class="hint">Auf dem iPhone lässt Apple Webseiten nicht ins Teilen-Menü. Der signierte Kurzbefehl erscheint dort und öffnet die App mit dem Instagram-Link im Feld.</p>
+            <p class="hint">Vorher unter Pocket ID die öffentliche Adresse speichern, damit der Kurzbefehl die richtige Seite öffnet. Die App signiert die Datei beim Laden.</p>
+            <div class="toolbar">
+              <a class="btn primary" id="ios-shortcut" href="/ios-shortcut">Signierten Kurzbefehl laden</a>
+            </div>
+            <p class="hint">Danach in Instagram <em>Teilen → Video-für-WhatsApp</em>. Falls das iPhone die Datei nicht öffnet: Kurzbefehle → + → Name Video-für-WhatsApp → Im Teilen-Menü anzeigen → URLs und Text. Dann „URL codieren“ mit der Kurzbefehl-Eingabe, danach „URLs öffnen“ mit <code id="share-open-url"></code> plus der codierten Eingabe.</p>
           </section>
           <section class="card">
             <h2>Pocket ID / OIDC</h2>

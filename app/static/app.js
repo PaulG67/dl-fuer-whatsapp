@@ -9,7 +9,7 @@ const TITLES = {
   load: ["Laden", "Link einfügen, Format wählen, speichern oder teilen"],
   history: ["Verlauf", "Fertige Dateien erneut speichern, teilen oder löschen"],
   users: ["Benutzer", "Konten anlegen und verwalten"],
-  settings: ["Einstellungen", "Formate, Cookies und Pocket ID"],
+  settings: ["Einstellungen", "Formate, Kurzbefehl, Cookies und Pocket ID"],
   profile: ["Profil", "Eigenes Konto und Passwort"]
 };
 const state = { settings: null, format: "whatsapp", job: null, timer: null, session: null, section: "load" };

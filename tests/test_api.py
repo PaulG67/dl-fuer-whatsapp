@@ -69,9 +69,14 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     assert "instagram.com/reel/AbCdEf" in shared.headers["Location"]
     opened = client.get(shared.headers["Location"])
     assert opened.status_code == 200
+    monkeypatch.setattr("app.main.signed_shortcut", lambda _url: b"AEA1signed-shortcut")
     shortcut = client.get("/ios-shortcut")
     assert shortcut.status_code == 200
-    assert b"WFWorkflowActions" in shortcut.data
+    assert shortcut.data.startswith(b"AEA1")
+    page = client.get("/")
+    html = page.get_data(as_text=True)
+    assert "iPhone-Kurzbefehl" in html
+    assert "Signierten Kurzbefehl laden" in html
 
 
 def test_rejects_bad_url(tmp_path, monkeypatch):

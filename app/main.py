@@ -24,7 +24,7 @@ from app.config import (
 from app.convert import FORMAT_LABELS, tools_ok
 from app.fetch import probe
 from app.history import delete_entry, file_for, list_history
-from app.ios_shortcut import shortcut_plist
+from app.ios_shortcut import ShortcutSignError, signed_shortcut
 from app.jobs import get_job, start_job
 from app.oidc import (
     OidcError,
@@ -117,7 +117,10 @@ def create_app() -> Flask:
     def ios_shortcut():
         settings = load_settings()
         base = (settings.get("public_url") or request.url_root).rstrip("/")
-        payload = shortcut_plist(base)
+        try:
+            payload = signed_shortcut(base)
+        except ShortcutSignError as exc:
+            return Response(str(exc), status=502, mimetype="text/plain; charset=utf-8")
         return Response(
             payload,
             mimetype="application/x-apple-shortcut",

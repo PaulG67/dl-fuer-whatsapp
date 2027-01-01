@@ -81,7 +81,7 @@ Im LAN darf der Issuer eine private HTTP-Adresse sein. Sonst HTTPS.
 
 Auf Android die Seite in Chrome öffnen und zum Startbildschirm hinzufügen. Danach erscheint **Video** im Teilen-Menü, und der Link steht direkt im Feld.
 
-Auf dem iPhone lässt Apple Webseiten nicht ins Teilen-Menü. Unter **Laden** den Kurzbefehl laden oder von Hand anlegen. Danach in Instagram **Teilen → Video-für-WhatsApp**. Die App öffnet sich mit dem Link im Feld.
+Auf dem iPhone lässt Apple Webseiten nicht ins Teilen-Menü. Unter **Einstellungen → iPhone-Kurzbefehl** den signierten Kurzbefehl laden. Danach in Instagram **Teilen → Video-für-WhatsApp**. Die App öffnet sich mit dem Link im Feld.
 
 Auf dem iPhone und anderen Handys kann der Browser die Datei an WhatsApp übergeben, wenn die Seite über HTTPS läuft. Im normalen Heimnetz speichert **Teilen** die Datei; danach in WhatsApp als Anhang senden.
 
