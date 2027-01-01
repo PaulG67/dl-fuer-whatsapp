@@ -40,19 +40,37 @@ function sharedLinkFromLocation() {
   return (match ? match[0] : raw).replace(/[.,);\]>"']+$/, "");
 }
 
-function applySharedLink() {
-  const link = sharedLinkFromLocation();
+function rememberSharedLink(link) {
   if (!link) return;
+  try {
+    sessionStorage.setItem("pending-share-url", link);
+  } catch (err) {
+    /* private mode */
+  }
+}
+
+function pendingSharedLink() {
+  try {
+    return sessionStorage.getItem("pending-share-url") || "";
+  } catch (err) {
+    return "";
+  }
+}
+
+function applySharedLink() {
+  const link = sharedLinkFromLocation() || pendingSharedLink();
+  if (!link) return;
+  rememberSharedLink(link);
   $("url").value = link;
   setStatus("Link übernommen.", "ok");
-  if (window.history && window.history.replaceState) {
+  if (window.history && window.history.replaceState && sharedLinkFromLocation()) {
     window.history.replaceState({}, "", "/");
   }
 }
 
 function setupShareHelp() {
   const target = $("share-open-url");
-  if (target) target.textContent = window.location.origin + "/?text=";
+  if (target) target.textContent = window.location.origin + "/share?text=";
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
@@ -115,7 +133,11 @@ async function api(path, options) {
   const res = await fetch(path, options);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.login) {
-    window.location.href = "/login";
+    const pending = pendingSharedLink();
+    const next = pending
+      ? "/?url=" + encodeURIComponent(pending)
+      : window.location.pathname + window.location.search;
+    window.location.href = "/login?next=" + encodeURIComponent(next || "/");
     throw new Error("Bitte anmelden");
   }
   if (!res.ok) throw new Error(data.error || "Anfrage fehlgeschlagen");
@@ -593,4 +615,13 @@ $("save-own-password").addEventListener("click", async () => {
 
 setupShareHelp();
 applySharedLink();
-loadSession().then(loadSettings).catch((err) => setStatus(err.message, "err"));
+loadSession()
+  .then(() => {
+    try {
+      sessionStorage.removeItem("pending-share-url");
+    } catch (err) {
+      /* private mode */
+    }
+    return loadSettings();
+  })
+  .catch((err) => setStatus(err.message, "err"));

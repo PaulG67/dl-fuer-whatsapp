@@ -67,6 +67,16 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     shared = client.get("/share?text=Schau+https://www.instagram.com/reel/AbCdEf/", follow_redirects=False)
     assert shared.status_code in {302, 303}
     assert "instagram.com/reel/AbCdEf" in shared.headers["Location"]
+    from app.ios_shortcut import shortcut_plist
+    import plistlib
+
+    shortcut_xml = shortcut_plist("https://video.example.com")
+    workflow = plistlib.loads(shortcut_xml)
+    actions = workflow["WFWorkflowActions"]
+    assert actions[0]["WFWorkflowActionIdentifier"] == "is.workflow.actions.gettext"
+    assert actions[0]["WFWorkflowActionParameters"]["WFTextActionText"]["Value"]["attachmentsByRange"]["{0, 1}"]["Type"] == "ExtensionInput"
+    assert b"/share?text=" in shortcut_xml
+    assert b"is.workflow.actions.openurl" in shortcut_xml
     opened = client.get(shared.headers["Location"])
     assert opened.status_code == 200
     monkeypatch.setattr("app.main.signed_shortcut", lambda _url: b"AEA1signed-shortcut")

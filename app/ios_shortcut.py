@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from xml.sax.saxutils import escape
+import plistlib
 
 import httpx
 
@@ -14,128 +14,109 @@ SHORTCUT_NAME = "Video-für-WhatsApp"
 HUBSIGN_URL = "https://hubsign.routinehub.services/sign"
 SHORTCUTY_URL = "https://sign.shortcuty.app/sign"
 
+_INPUT_UUID = "A1B2C3D4-1111-4111-8111-000000000001"
+_ENCODE_UUID = "A1B2C3D4-1111-4111-8111-000000000002"
+_URL_UUID = "A1B2C3D4-1111-4111-8111-000000000003"
+
 
 class ShortcutSignError(RuntimeError):
     """Der Kurzbefehl konnte nicht signiert werden."""
 
 
+def _token_text(*parts) -> dict:
+    string = ""
+    ranges: dict[str, dict] = {}
+    for part in parts:
+        if isinstance(part, str):
+            string += part
+            continue
+        ranges[f"{{{len(string)}, 1}}"] = part
+        string += "\ufffc"
+    value: dict = {"string": string}
+    if ranges:
+        value["attachmentsByRange"] = ranges
+    return {"Value": value, "WFSerializationType": "WFTextTokenString"}
+
+
 def shortcut_plist(app_url: str) -> bytes:
-    base = (app_url or "").rstrip("/") + "/?text="
-    name = SHORTCUT_NAME
-    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>WFWorkflowClientVersion</key>
-  <string>2607.0.2</string>
-  <key>WFWorkflowMinimumClientVersion</key>
-  <integer>900</integer>
-  <key>WFWorkflowMinimumClientVersionString</key>
-  <string>900</string>
-  <key>WFWorkflowName</key>
-  <string>{escape(name)}</string>
-  <key>WFWorkflowIcon</key>
-  <dict>
-    <key>WFWorkflowIconStartColor</key>
-    <integer>4282601983</integer>
-    <key>WFWorkflowIconGlyphNumber</key>
-    <integer>59511</integer>
-  </dict>
-  <key>WFWorkflowTypes</key>
-  <array>
-    <string>ActionExtension</string>
-  </array>
-  <key>WFWorkflowInputContentItemClasses</key>
-  <array>
-    <string>WFURLContentItem</string>
-    <string>WFStringContentItem</string>
-    <string>WFSafariWebPageContentItem</string>
-    <string>WFRichTextContentItem</string>
-  </array>
-  <key>WFWorkflowImportQuestions</key>
-  <array/>
-  <key>WFWorkflowActions</key>
-  <array>
-    <dict>
-      <key>WFWorkflowActionIdentifier</key>
-      <string>is.workflow.actions.urlencode</string>
-      <key>WFWorkflowActionParameters</key>
-      <dict>
-        <key>UUID</key>
-        <string>A1B2C3D4-1111-4111-8111-000000000001</string>
-        <key>WFEncodeMode</key>
-        <string>Encode</string>
-        <key>WFInput</key>
-        <dict>
-          <key>Value</key>
-          <dict>
-            <key>Type</key>
-            <string>ExtensionInput</string>
-          </dict>
-          <key>WFSerializationType</key>
-          <string>WFTextTokenAttachment</string>
-        </dict>
-      </dict>
-    </dict>
-    <dict>
-      <key>WFWorkflowActionIdentifier</key>
-      <string>is.workflow.actions.gettext</string>
-      <key>WFWorkflowActionParameters</key>
-      <dict>
-        <key>UUID</key>
-        <string>A1B2C3D4-1111-4111-8111-000000000002</string>
-        <key>WFTextActionText</key>
-        <dict>
-          <key>Value</key>
-          <dict>
-            <key>attachmentsByRange</key>
-            <dict>
-              <key>{{{len(base)}, 1}}</key>
-              <dict>
-                <key>OutputName</key>
-                <string>URL-encoded Text</string>
-                <key>OutputUUID</key>
-                <string>A1B2C3D4-1111-4111-8111-000000000001</string>
-                <key>Type</key>
-                <string>ActionOutput</string>
-              </dict>
-            </dict>
-            <key>string</key>
-            <string>{escape(base)}\ufffc</string>
-          </dict>
-          <key>WFSerializationType</key>
-          <string>WFTextTokenString</string>
-        </dict>
-      </dict>
-    </dict>
-    <dict>
-      <key>WFWorkflowActionIdentifier</key>
-      <string>is.workflow.actions.openurl</string>
-      <key>WFWorkflowActionParameters</key>
-      <dict>
-        <key>UUID</key>
-        <string>A1B2C3D4-1111-4111-8111-000000000003</string>
-        <key>WFInput</key>
-        <dict>
-          <key>Value</key>
-          <dict>
-            <key>OutputName</key>
-            <string>Text</string>
-            <key>OutputUUID</key>
-            <string>A1B2C3D4-1111-4111-8111-000000000002</string>
-            <key>Type</key>
-            <string>ActionOutput</string>
-          </dict>
-          <key>WFSerializationType</key>
-          <string>WFTextTokenAttachment</string>
-        </dict>
-      </dict>
-    </dict>
-  </array>
-</dict>
-</plist>
-"""
-    return xml.encode("utf-8")
+    base = (app_url or "").rstrip("/") + "/share?text="
+    workflow = {
+        "WFWorkflowClientVersion": "2607.0.2",
+        "WFWorkflowMinimumClientVersion": 900,
+        "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowName": SHORTCUT_NAME,
+        "WFWorkflowIcon": {
+            "WFWorkflowIconStartColor": 4282601983,
+            "WFWorkflowIconGlyphNumber": 59511,
+        },
+        "WFWorkflowTypes": ["ActionExtension"],
+        "WFWorkflowInputContentItemClasses": [
+            "WFURLContentItem",
+            "WFStringContentItem",
+            "WFSafariWebPageContentItem",
+            "WFRichTextContentItem",
+            "WFArticleContentItem",
+        ],
+        "WFWorkflowImportQuestions": [],
+        "WFWorkflowHasShortcutInputVariables": True,
+        "WFWorkflowNoInputBehavior": {
+            "Name": "WFWorkflowNoInputBehaviorAskForInput",
+            "Parameters": {"WFWorkflowInputContentItemClass": "WFURLContentItem"},
+        },
+        "WFWorkflowActions": [
+            {
+                "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
+                "WFWorkflowActionParameters": {
+                    "UUID": _INPUT_UUID,
+                    "CustomOutputName": "Geteilter Text",
+                    "WFTextActionText": _token_text({"Type": "ExtensionInput"}),
+                },
+            },
+            {
+                "WFWorkflowActionIdentifier": "is.workflow.actions.urlencode",
+                "WFWorkflowActionParameters": {
+                    "UUID": _ENCODE_UUID,
+                    "CustomOutputName": "Kodierter Text",
+                    "WFEncodeMode": "Encode",
+                    "WFInput": _token_text(
+                        {
+                            "Type": "ActionOutput",
+                            "OutputUUID": _INPUT_UUID,
+                            "OutputName": "Geteilter Text",
+                        }
+                    ),
+                },
+            },
+            {
+                "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
+                "WFWorkflowActionParameters": {
+                    "UUID": _URL_UUID,
+                    "CustomOutputName": "App-URL",
+                    "WFTextActionText": _token_text(
+                        base,
+                        {
+                            "Type": "ActionOutput",
+                            "OutputUUID": _ENCODE_UUID,
+                            "OutputName": "Kodierter Text",
+                        },
+                    ),
+                },
+            },
+            {
+                "WFWorkflowActionIdentifier": "is.workflow.actions.openurl",
+                "WFWorkflowActionParameters": {
+                    "WFInput": _token_text(
+                        {
+                            "Type": "ActionOutput",
+                            "OutputUUID": _URL_UUID,
+                            "OutputName": "App-URL",
+                        }
+                    ),
+                },
+            },
+        ],
+    }
+    return plistlib.dumps(workflow, fmt=plistlib.FMT_XML)
 
 
 def signed_shortcut(app_url: str) -> bytes:
@@ -156,7 +137,7 @@ def signed_shortcut(app_url: str) -> bytes:
 
 def sign_shortcut(unsigned: bytes, name: str) -> bytes:
     errors: list[str] = []
-    for signer in (_sign_hubsign, _sign_shortcuty):
+    for signer in (_sign_hubsign, _sign_hubsign, _sign_shortcuty):
         try:
             signed = signer(unsigned, name)
         except Exception as exc:
@@ -165,7 +146,7 @@ def sign_shortcut(unsigned: bytes, name: str) -> bytes:
         if signed.startswith(b"AEA1"):
             return signed
         errors.append("Die Signaturantwort war kein signierter Kurzbefehl.")
-    detail = errors[-1] if errors else "unbekannt"
+    detail = "; ".join(errors) if errors else "unbekannt"
     raise ShortcutSignError("Der Kurzbefehl konnte nicht signiert werden: " + detail)
 
 
