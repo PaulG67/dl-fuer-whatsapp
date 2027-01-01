@@ -123,6 +123,12 @@
     .progress > span { display: block; height: 100%; width: 35%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
     @keyframes pulse { 50% { width: 80%; } }
     .hidden { display: none !important; }
+    header { justify-content: space-between; }
+    .who { margin-left: auto; display: flex; gap: .5rem; align-items: center; color: var(--muted); }
+    .who form { margin: 0; }
+    table.users { width: 100%; border-collapse: collapse; }
+    table.users th, table.users td { text-align: left; padding: .55rem .3rem; border-top: 1px solid var(--line); vertical-align: top; }
+    table.users th { font-size: .75rem; color: var(--muted); }
     @media (max-width: 640px) {
       h1 { font-size: 1.6rem; }
       .preview, .item { grid-template-columns: 1fr; }
@@ -138,11 +144,17 @@
         <h1>Video-für-WhatsApp</h1>
         <p>Link einfügen, Format wählen, speichern oder teilen. Version {{ version }}</p>
       </div>
+      <div class="who">
+        <span id="who-name"></span>
+        <form method="post" action="/logout"><button type="submit" class="quiet">Abmelden</button></form>
+      </div>
     </header>
     <div class="tabs">
       <button type="button" data-tab="load" class="active">Laden</button>
       <button type="button" data-tab="history">Verlauf</button>
-      <button type="button" data-tab="settings">Einstellungen</button>
+      <button type="button" data-tab="users" class="admin-only hidden">Benutzer</button>
+      <button type="button" data-tab="settings" class="admin-only hidden">Einstellungen</button>
+      <button type="button" data-tab="profile">Profil</button>
     </div>
     <p class="status" id="status"></p>
 
@@ -244,6 +256,71 @@
           <button type="button" class="danger" id="clear-cookies">Cookies entfernen</button>
         </div>
       </div>
+      <div class="panel">
+        <h2>Pocket ID / OIDC</h2>
+        <p class="lead">In Pocket ID eine vertrauliche Anwendung anlegen. Callback: <code id="oidc-callback"></code></p>
+        <label class="choice">
+          <input type="checkbox" id="oidc_enabled" />
+          <div>
+            <strong>Pocket ID verwenden</strong>
+            <span>Die Anmeldeseite zeigt dann den Pocket-ID-Knopf.</span>
+          </div>
+        </label>
+        <div class="grid" style="margin-top:.8rem">
+          <div class="field">
+            <label for="oidc_issuer">Issuer</label>
+            <input id="oidc_issuer" type="url" placeholder="https://id.example.com" />
+          </div>
+          <div class="field">
+            <label for="oidc_client_id">Client-ID</label>
+            <input id="oidc_client_id" />
+          </div>
+          <div class="field">
+            <label for="oidc_client_secret">Client-Secret</label>
+            <input id="oidc_client_secret" type="password" />
+          </div>
+          <div class="field">
+            <label for="public_url">Öffentliche Adresse</label>
+            <input id="public_url" type="url" placeholder="https://video.example.com" />
+          </div>
+        </div>
+        <div class="toolbar" style="margin-top:1rem">
+          <button type="button" class="quiet" id="test-oidc">Pocket ID testen</button>
+          <button type="button" class="primary" id="save-oidc">Pocket ID speichern</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-users" class="hidden">
+      <div class="panel">
+        <h2>Benutzer anlegen</h2>
+        <p class="lead">Für Pocket ID denselben Benutzernamen oder dieselbe E-Mail verwenden. Die Passwort-Anmeldung lässt sich pro Benutzer abschalten.</p>
+        <div class="grid">
+          <div class="field"><label for="new-username">Benutzername</label><input id="new-username" /></div>
+          <div class="field"><label for="new-display">Anzeigename</label><input id="new-display" /></div>
+          <div class="field"><label for="new-email">E-Mail</label><input id="new-email" type="email" /></div>
+          <div class="field"><label for="new-password">Passwort</label><input id="new-password" type="password" /></div>
+        </div>
+        <label class="choice" style="margin-top:.8rem"><input type="checkbox" id="new-allow-password" checked /><div><strong>Passwort-Anmeldung erlauben</strong></div></label>
+        <label class="choice" style="margin-top:.55rem"><input type="checkbox" id="new-admin" /><div><strong>Administrator</strong></div></label>
+        <div class="toolbar" style="margin-top:1rem"><button type="button" class="primary" id="create-user">Anlegen</button></div>
+      </div>
+      <div class="panel">
+        <h2>Vorhandene Benutzer</h2>
+        <div id="users"></div>
+      </div>
+    </section>
+
+    <section id="tab-profile" class="hidden">
+      <div class="panel">
+        <h2>Profil</h2>
+        <p class="lead" id="profile-lead"></p>
+        <div class="grid">
+          <div class="field"><label for="current-password">Aktuelles Passwort</label><input id="current-password" type="password" autocomplete="current-password" /></div>
+          <div class="field"><label for="new-own-password">Neues Passwort</label><input id="new-own-password" type="password" autocomplete="new-password" /></div>
+        </div>
+        <div class="toolbar" style="margin-top:1rem"><button type="button" class="primary" id="save-own-password">Passwort ändern</button></div>
+      </div>
     </section>
   </div>
   <script>
@@ -254,7 +331,7 @@
       original: "Die geladene Datei ohne neue Umwandlung.",
       audio: "Nur die Tonspur als M4A."
     };
-    const state = { settings: null, format: "whatsapp", job: null, timer: null };
+    const state = { settings: null, format: "whatsapp", job: null, timer: null, session: null };
     const $ = (id) => document.getElementById(id);
 
     function setStatus(text, kind) {
@@ -264,13 +341,14 @@
     }
 
     function showTab(name) {
-      for (const tab of ["load", "history", "settings"]) {
+      for (const tab of ["load", "history", "settings", "users", "profile"]) {
         $("tab-" + tab).classList.toggle("hidden", tab !== name);
       }
       document.querySelectorAll(".tabs button").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.tab === name);
       });
       if (name === "history") loadHistory();
+      if (name === "users") loadUsers();
     }
 
     function formatBytes(n) {
@@ -293,6 +371,10 @@
     async function api(path, options) {
       const res = await fetch(path, options);
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && data.login) {
+        window.location.href = "/login";
+        throw new Error("Bitte anmelden");
+      }
       if (!res.ok) throw new Error(data.error || "Anfrage fehlgeschlagen");
       return data;
     }
@@ -329,7 +411,71 @@
       $("whatsapp_hq_max_mb").value = state.settings.whatsapp_hq_max_mb;
       $("keep_original").checked = !!state.settings.keep_original;
       $("cookies-state").textContent = state.settings.cookies_set ? "Cookies sind hinterlegt." : "Keine Cookies hinterlegt.";
+      $("oidc_enabled").checked = !!state.settings.oidc_enabled;
+      $("oidc_issuer").value = state.settings.oidc_issuer || "";
+      $("oidc_client_id").value = state.settings.oidc_client_id || "";
+      $("oidc_client_secret").placeholder = state.settings.oidc_client_secret_set ? "gesetzt" : "Client-Secret";
+      $("public_url").value = state.settings.public_url || "";
+      $("oidc-callback").textContent = (state.settings.public_url || window.location.origin) + "/oidc/callback";
       renderFormats();
+    }
+
+    async function loadSession() {
+      state.session = await api("/api/session");
+      const user = state.session.user || {};
+      $("who-name").textContent = user.display_name || user.username || "";
+      $("profile-lead").textContent = (user.display_name || user.username || "") + (user.email ? " · " + user.email : "");
+      document.querySelectorAll(".admin-only").forEach((el) => el.classList.toggle("hidden", !user.is_admin));
+    }
+
+    async function loadUsers() {
+      const data = await api("/api/users");
+      const box = $("users");
+      if (!data.items.length) {
+        box.innerHTML = "<p class='hint'>Noch keine Benutzer.</p>";
+        return;
+      }
+      box.innerHTML = `<table class="users"><thead><tr><th>Benutzer</th><th>Anmeldung</th><th></th></tr></thead><tbody>${
+        data.items.map((item) => `<tr data-id="${item.id}">
+          <td><strong>${item.display_name || item.username}</strong><br />${item.username}${item.email ? " · " + item.email : ""}${item.is_admin ? " · Admin" : ""}${item.enabled ? "" : " · gesperrt"}</td>
+          <td>${item.allow_password ? "Passwort" : "nur Pocket ID"}${item.oidc_sub ? "<br />OIDC verbunden" : ""}</td>
+          <td class="row-actions">
+            <button type="button" class="quiet" data-pass="${item.id}">${item.allow_password ? "Passwort aus" : "Passwort an"}</button>
+            <button type="button" class="quiet" data-reset="${item.id}">Neues Passwort</button>
+            <button type="button" class="quiet" data-enable="${item.id}">${item.enabled ? "Sperren" : "Freigeben"}</button>
+            <button type="button" class="danger" data-del="${item.id}">Löschen</button>
+          </td>
+        </tr>`).join("")
+      }</tbody></table>`;
+      box.querySelectorAll("[data-pass]").forEach((btn) => btn.addEventListener("click", async () => {
+        const item = data.items.find((row) => row.id === btn.dataset.pass);
+        try {
+          await api("/api/users/" + item.id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allow_password: !item.allow_password }) });
+          loadUsers();
+        } catch (err) { setStatus(err.message, "err"); }
+      }));
+      box.querySelectorAll("[data-reset]").forEach((btn) => btn.addEventListener("click", async () => {
+        const password = prompt("Neues Passwort, mindestens 8 Zeichen");
+        if (!password) return;
+        try {
+          await api("/api/users/" + btn.dataset.reset + "/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+          setStatus("Passwort neu gesetzt.", "ok");
+          loadUsers();
+        } catch (err) { setStatus(err.message, "err"); }
+      }));
+      box.querySelectorAll("[data-enable]").forEach((btn) => btn.addEventListener("click", async () => {
+        const item = data.items.find((row) => row.id === btn.dataset.enable);
+        try {
+          await api("/api/users/" + item.id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !item.enabled }) });
+          loadUsers();
+        } catch (err) { setStatus(err.message, "err"); }
+      }));
+      box.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
+        try {
+          await api("/api/users/" + btn.dataset.del + "/delete", { method: "POST" });
+          loadUsers();
+        } catch (err) { setStatus(err.message, "err"); }
+      }));
     }
 
     async function pasteUrl() {
@@ -542,8 +688,81 @@
       $("cookies-state").textContent = "Keine Cookies hinterlegt.";
       setStatus("Cookies entfernt.", "ok");
     });
+    $("save-oidc").addEventListener("click", async () => {
+      try {
+        state.settings = await api("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            oidc_enabled: $("oidc_enabled").checked,
+            oidc_issuer: $("oidc_issuer").value.trim(),
+            oidc_client_id: $("oidc_client_id").value.trim(),
+            oidc_client_secret: $("oidc_client_secret").value.trim(),
+            public_url: $("public_url").value.trim()
+          })
+        });
+        $("oidc_client_secret").value = "";
+        await loadSettings();
+        setStatus("Pocket ID gespeichert.", "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    });
+    $("test-oidc").addEventListener("click", async () => {
+      try {
+        const result = await api("/api/oidc/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ oidc_issuer: $("oidc_issuer").value.trim() })
+        });
+        setStatus("Pocket ID erreichbar: " + result.issuer, "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    });
+    $("create-user").addEventListener("click", async () => {
+      try {
+        await api("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: $("new-username").value.trim(),
+            display_name: $("new-display").value.trim(),
+            email: $("new-email").value.trim(),
+            password: $("new-password").value,
+            allow_password: $("new-allow-password").checked,
+            is_admin: $("new-admin").checked
+          })
+        });
+        $("new-username").value = "";
+        $("new-display").value = "";
+        $("new-email").value = "";
+        $("new-password").value = "";
+        setStatus("Benutzer angelegt.", "ok");
+        loadUsers();
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    });
+    $("save-own-password").addEventListener("click", async () => {
+      try {
+        await api("/api/profile/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            current_password: $("current-password").value,
+            password: $("new-own-password").value
+          })
+        });
+        $("current-password").value = "";
+        $("new-own-password").value = "";
+        setStatus("Passwort geändert.", "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    });
 
-    loadSettings().catch((err) => setStatus(err.message, "err"));
+    loadSession().then(loadSettings).catch((err) => setStatus(err.message, "err"));
   </script>
 </body>
 </html>

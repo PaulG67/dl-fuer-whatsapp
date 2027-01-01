@@ -9,11 +9,12 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/PaulG67/dl-fuer-whatsapp/issues</Support>
   <Project>https://github.com/PaulG67/dl-fuer-whatsapp</Project>
-  <Overview>Videos von oeffentlichen Links laden, zum Beispiel Instagram, TikTok, YouTube oder Facebook. Die Datei laesst sich als WhatsApp-MP4, hohe Qualitaet, Original oder nur Ton speichern und auf dem Handy teilen.&#13;
+  <Overview>Videos von oeffentlichen Links laden, zum Beispiel Instagram, TikTok, YouTube oder Facebook. Die Datei laesst sich als WhatsApp-MP4, hohe Qualitaet, Original oder nur Ton speichern und auf dem Handy teilen. Benutzerverwaltung mit Passwort und Pocket ID / OIDC.&#13;
 &#13;
 SETUP: bash &lt;(curl -fsSL https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/main/unraid/install-template.sh)&#13;
 Danach Docker - Container hinzufuegen - Template dl-fuer-whatsapp.&#13;
-Updates: Docker - dl-fuer-whatsapp - Force Update. Neue Felder nur mit Edit - Apply. Nicht ins Internet freigeben.</Overview>
+Beim ersten Oeffnen einen Administrator anlegen.&#13;
+Updates: Docker - dl-fuer-whatsapp - Force Update. Neue Felder nur mit Edit - Apply.</Overview>
   <Category>MediaApp:Video Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:8797]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/main/unraid/my-dl-fuer-whatsapp.xml</TemplateURL>

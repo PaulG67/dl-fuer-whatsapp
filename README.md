@@ -12,6 +12,8 @@ Wählbare Formate:
 
 Die App lädt nur den eingefügten Beitrag. Lade nur Videos, die du speichern und teilen darfst.
 
+Die App hat eine eigene Benutzerverwaltung mit Passwort und Pocket ID / OIDC. Ohne Anmeldung sind weder Oberfläche noch Downloads erreichbar.
+
 ## Unraid
 
 Image: `ghcr.io/paulg67/dl-fuer-whatsapp:latest`
@@ -31,7 +33,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/PaulG67/dl-fuer-whatsapp/mai
 3. **Downloads** auf einen Ordner mit Schreibzugriff setzen
 4. **Apply**
 
-Web-UI nur im LAN: `http://UNRAID-IP:8797`
+Web-UI: `http://UNRAID-IP:8797`
+
+Beim ersten Öffnen legst du einen Administrator an. Danach ist die Anmeldung nötig.
 
 ### 3. Update erzwingen
 
@@ -44,6 +48,29 @@ Dann **Docker → dl-fuer-whatsapp → Force Update**.
 Wenn die Vorlage neue Felder hat: zusätzlich **Edit → Apply**.
 
 Falls Unraid das Image nicht zieht: [Package dl-fuer-whatsapp](https://github.com/PaulG67/dl-fuer-whatsapp/pkgs/container/dl-fuer-whatsapp) → **Package settings → Change visibility → Public**.
+
+## Anmeldung und Pocket ID
+
+Die App hat eine eigene Benutzerverwaltung.
+
+- Beim ersten Start einen Administrator mit Benutzername und Passwort anlegen
+- Unter **Benutzer** weitere Konten anlegen
+- Pro Benutzer wählen, ob die Anmeldung mit Benutzername und Passwort erlaubt ist
+- Wenn das Passwort aus ist, geht nur noch Pocket ID
+- Als Administrator unter **Benutzer** ein vergessenes Passwort neu setzen
+- Jeder Benutzer ändert das eigene Passwort unter **Profil**
+
+Für Pocket ID in den Einstellungen:
+
+1. In Pocket ID eine vertrauliche Anwendung anlegen
+2. Callback genau so: `https://deine-adresse/oidc/callback` oder `http://UNRAID-IP:8797/oidc/callback`
+3. Issuer, Client-ID und Client-Secret eintragen, zum Beispiel `https://id.example.com`
+4. Öffentliche Adresse setzen, falls die App hinter HTTPS hängt
+5. **Pocket ID verwenden** einschalten
+
+Ein Pocket-ID-Konto kommt nur herein, wenn in der App ein Benutzer mit gleichem Benutzernamen oder gleicher E-Mail existiert. Beim ersten erfolgreichen OIDC-Login wird die Verbindung gespeichert.
+
+Im LAN darf der Issuer eine private HTTP-Adresse sein. Sonst HTTPS.
 
 ## Nutzung
 

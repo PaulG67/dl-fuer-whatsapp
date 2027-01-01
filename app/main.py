@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import timedelta
 from mimetypes import guess_type
 
-from flask import Flask, abort, jsonify, render_template, request, send_file
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.auth import current_user, login_user, logout_user, require_login, secret_key, session_payload
 from app.config import (
     FORMATS,
     clear_cookies,
@@ -21,7 +24,30 @@ from app.convert import FORMAT_LABELS, tools_ok
 from app.fetch import probe
 from app.history import delete_entry, file_for, list_history
 from app.jobs import get_job, start_job
+from app.oidc import (
+    OidcError,
+    authorization_url,
+    decode_id_token,
+    discover,
+    exchange_code,
+    fetch_jwks,
+    fetch_userinfo,
+    new_pkce,
+)
 from app.urls import extract_url
+from app.users import (
+    authenticate,
+    bind_oidc,
+    change_own_password,
+    create_user,
+    delete_user,
+    find_for_oidc,
+    load_users,
+    public_user,
+    reset_password,
+    update_user,
+    users_exist,
+)
 from app.version import APP_VERSION
 
 logger = logging.getLogger("dl-fuer-whatsapp")
@@ -39,13 +65,22 @@ def create_app() -> Flask:
             logger.warning("Ordner nicht angelegt: %s", path)
 
     app = Flask(__name__)
+    app.secret_key = secret_key()
+    app.permanent_session_lifetime = timedelta(days=14)
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    @app.before_request
+    def _guard():
+        app.config["SESSION_COOKIE_SECURE"] = bool(request.is_secure)
+        return require_login()
 
     @app.get("/health")
     def health():
         tools = tools_ok()
         return {
             "ok": True,
-            "download": str(download_dir()),
             "download_ok": download_dir().is_dir(),
             "ffmpeg": tools["ffmpeg"],
             "ffprobe": tools["ffprobe"],
@@ -55,6 +90,220 @@ def create_app() -> Flask:
     @app.get("/")
     def index():
         return render_template("index.html", version=APP_VERSION)
+
+    @app.route("/setup", methods=["GET", "POST"])
+    def setup():
+        if users_exist():
+            return redirect(url_for("login"))
+        error = ""
+        if request.method == "POST":
+            try:
+                user = create_user(
+                    username=request.form.get("username") or "",
+                    password=request.form.get("password") or "",
+                    display_name=request.form.get("display_name") or "",
+                    allow_password=True,
+                    is_admin=True,
+                )
+                login_user(user)
+                return redirect(url_for("index"))
+            except ValueError as exc:
+                error = str(exc)
+        return render_template("setup.html", version=APP_VERSION, error=error)
+
+    setup_post = setup
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if not users_exist():
+            return redirect(url_for("setup"))
+        if current_user():
+            return redirect(url_for("index"))
+        settings = load_settings()
+        error = ""
+        next_url = _safe_next(request.values.get("next"))
+        if request.method == "POST":
+            try:
+                user = authenticate(request.form.get("username") or "", request.form.get("password") or "")
+                login_user(user)
+                return redirect(next_url)
+            except ValueError as exc:
+                error = str(exc)
+        return render_template(
+            "login.html",
+            version=APP_VERSION,
+            error=error,
+            next_url=next_url,
+            oidc_enabled=bool(settings.get("oidc_enabled")),
+        )
+
+    login_post = login
+
+    @app.post("/logout")
+    def logout():
+        logout_user()
+        return redirect(url_for("login"))
+
+    @app.get("/oidc/start")
+    def oidc_start():
+        settings = load_settings()
+        if not settings.get("oidc_enabled"):
+            return redirect(url_for("login"))
+        try:
+            meta = discover(settings.get("oidc_issuer") or "")
+        except OidcError as exc:
+            return render_template(
+                "login.html",
+                version=APP_VERSION,
+                error=str(exc),
+                next_url="/",
+                oidc_enabled=True,
+            )
+        pkce = new_pkce()
+        session["oidc"] = {
+            "state": pkce["state"],
+            "nonce": pkce["nonce"],
+            "verifier": pkce["verifier"],
+            "redirect_uri": _redirect_uri(settings),
+        }
+        return redirect(
+            authorization_url(
+                meta,
+                client_id=settings.get("oidc_client_id") or "",
+                redirect_uri=session["oidc"]["redirect_uri"],
+                pkce=pkce,
+            )
+        )
+
+    @app.get("/oidc/callback")
+    def oidc_callback():
+        settings = load_settings()
+        stored = session.get("oidc") or {}
+        error = request.args.get("error")
+        if error:
+            return _login_error("Pocket ID hat die Anmeldung abgebrochen.")
+        if not stored or request.args.get("state") != stored.get("state"):
+            return _login_error("Die Anmeldung passt nicht zu diesem Browser.")
+        try:
+            meta = discover(settings.get("oidc_issuer") or "")
+            tokens = exchange_code(
+                meta,
+                code=request.args.get("code") or "",
+                redirect_uri=stored.get("redirect_uri") or _redirect_uri(settings),
+                client_id=settings.get("oidc_client_id") or "",
+                client_secret=settings.get("oidc_client_secret") or "",
+                verifier=stored.get("verifier") or "",
+            )
+            claims = decode_id_token(
+                tokens["id_token"],
+                fetch_jwks(meta),
+                issuer=settings.get("oidc_issuer") or "",
+                audience=settings.get("oidc_client_id") or "",
+                nonce=stored.get("nonce") or "",
+            )
+            info = fetch_userinfo(meta, tokens.get("access_token") or "")
+            claims = {**info, **claims}
+        except OidcError as exc:
+            return _login_error(str(exc))
+        user = find_for_oidc(
+            str(claims.get("sub") or ""),
+            str(claims.get("email") or ""),
+            str(claims.get("preferred_username") or claims.get("username") or ""),
+        )
+        session.pop("oidc", None)
+        if not user or not user.get("enabled", True):
+            return _login_error("Dieser Pocket-ID-Benutzer ist in Video-für-WhatsApp nicht angelegt.")
+        bind_oidc(user, str(claims.get("sub") or ""))
+        login_user(user)
+        return redirect(url_for("index"))
+
+    @app.get("/api/session")
+    def api_session():
+        payload = session_payload()
+        settings = load_settings()
+        payload["oidc_enabled"] = bool(settings.get("oidc_enabled"))
+        return jsonify(payload)
+
+    @app.get("/api/users")
+    def api_users():
+        return jsonify({"items": [public_user(user) for user in load_users()]})
+
+    @app.post("/api/users")
+    def api_users_create():
+        payload = request.get_json(silent=True) or {}
+        try:
+            user = create_user(
+                username=str(payload.get("username") or ""),
+                password=str(payload.get("password") or ""),
+                display_name=str(payload.get("display_name") or ""),
+                email=str(payload.get("email") or ""),
+                allow_password=bool(payload.get("allow_password", True)),
+                is_admin=bool(payload.get("is_admin")),
+                enabled=bool(payload.get("enabled", True)),
+                oidc_sub=str(payload.get("oidc_sub") or ""),
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(public_user(user))
+
+    @app.post("/api/users/<user_id>")
+    def api_users_update(user_id: str):
+        payload = request.get_json(silent=True) or {}
+        actor = current_user() or {}
+        try:
+            user = update_user(user_id, payload, actor_id=str(actor.get("id") or ""))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(public_user(user))
+
+    @app.post("/api/users/<user_id>/password")
+    def api_users_password(user_id: str):
+        payload = request.get_json(silent=True) or {}
+        actor = current_user() or {}
+        try:
+            user = reset_password(
+                user_id,
+                str(payload.get("password") or ""),
+                actor_id=str(actor.get("id") or ""),
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(public_user(user))
+
+    @app.post("/api/profile/password")
+    def api_profile_password():
+        actor = current_user()
+        if not actor:
+            return jsonify({"error": "Bitte anmelden", "login": True}), 401
+        payload = request.get_json(silent=True) or {}
+        try:
+            user = change_own_password(
+                str(actor.get("id") or ""),
+                str(payload.get("current_password") or ""),
+                str(payload.get("password") or ""),
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(public_user(user))
+
+    @app.post("/api/users/<user_id>/delete")
+    def api_users_delete(user_id: str):
+        actor = current_user() or {}
+        try:
+            delete_user(user_id, actor_id=str(actor.get("id") or ""))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True})
+
+    @app.post("/api/oidc/test")
+    def api_oidc_test():
+        payload = request.get_json(silent=True) or {}
+        issuer = str(payload.get("oidc_issuer") or load_settings().get("oidc_issuer") or "")
+        try:
+            meta = discover(issuer)
+        except OidcError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True, "issuer": meta.get("issuer") or issuer})
 
     @app.get("/api/settings")
     def get_settings():
@@ -155,7 +404,42 @@ def _public_settings() -> dict:
     settings["format_ids"] = list(FORMATS)
     settings["download_dir"] = str(download_dir())
     settings["version"] = APP_VERSION
+    settings["oidc_client_secret_set"] = bool(settings.get("oidc_client_secret"))
+    settings["oidc_client_secret"] = ""
+    user = current_user() or {}
+    if not user.get("is_admin"):
+        settings["oidc_issuer"] = ""
+        settings["oidc_client_id"] = ""
+        settings["oidc_client_secret_set"] = False
+        settings["public_url"] = ""
+        settings["cookies_set"] = False
+        settings["download_dir"] = ""
     return settings
+
+
+def _safe_next(value: str | None) -> str:
+    text = (value or "/").strip()
+    if not text.startswith("/") or text.startswith("//"):
+        return "/"
+    return text
+
+
+def _redirect_uri(settings: dict) -> str:
+    public = (settings.get("public_url") or "").rstrip("/")
+    if public:
+        return public + "/oidc/callback"
+    return request.url_root.rstrip("/") + "/oidc/callback"
+
+
+def _login_error(message: str):
+    settings = load_settings()
+    return render_template(
+        "login.html",
+        version=APP_VERSION,
+        error=message,
+        next_url="/",
+        oidc_enabled=bool(settings.get("oidc_enabled")),
+    )
 
 
 app = create_app()

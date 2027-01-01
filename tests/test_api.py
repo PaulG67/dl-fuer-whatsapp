@@ -10,20 +10,30 @@ def _client(tmp_path, monkeypatch):
     return create_app().test_client()
 
 
-def test_health_and_page(tmp_path, monkeypatch):
+def _setup_admin(client):
+    response = client.post(
+        "/setup",
+        data={"username": "admin", "password": "geheim123", "display_name": "Admin"},
+        follow_redirects=False,
+    )
+    assert response.status_code in {302, 303}
+
+
+def test_health_and_setup_gate(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json["ok"] is True
-    page = client.get("/")
-    assert page.status_code == 200
-    text = page.get_data(as_text=True)
-    assert "Video-für-WhatsApp" in text
-    assert "WhatsApp" in text
+    page = client.get("/", follow_redirects=False)
+    assert page.status_code in {302, 303}
+    assert "/setup" in page.headers["Location"]
+    blocked = client.get("/api/settings")
+    assert blocked.status_code == 401
 
 
 def test_settings_roundtrip(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
+    _setup_admin(client)
     saved = client.post(
         "/api/settings",
         json={"default_format": "mp4", "whatsapp_max_mb": 12, "keep_original": True},
@@ -34,16 +44,45 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     assert saved.json["keep_original"] is True
     again = client.get("/api/settings")
     assert again.json["default_format"] == "mp4"
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "Video-für-WhatsApp" in page.get_data(as_text=True)
 
 
 def test_rejects_bad_url(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
+    _setup_admin(client)
     response = client.post("/api/jobs", json={"url": "kein link", "format": "whatsapp"})
     assert response.status_code == 400
 
 
+def test_password_login_can_be_disabled(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+    _setup_admin(client)
+    created = client.post(
+        "/api/users",
+        json={
+            "username": "lesen",
+            "password": "geheim123",
+            "allow_password": True,
+            "email": "lesen@example.com",
+        },
+    )
+    assert created.status_code == 200
+    user_id = created.get_json()["id"]
+    disabled = client.post(f"/api/users/{user_id}", json={"allow_password": False})
+    assert disabled.status_code == 200
+    client.post("/logout")
+    denied = client.post("/login", data={"username": "lesen", "password": "geheim123"})
+    assert denied.status_code == 200
+    assert "Pocket ID" in denied.get_data(as_text=True)
+    ok = client.post("/login", data={"username": "admin", "password": "geheim123"}, follow_redirects=False)
+    assert ok.status_code in {302, 303}
+
+
 def test_job_with_mocks(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
+    _setup_admin(client)
     downloads = Path(tmp_path / "downloads")
 
     def fake_probe(url):
