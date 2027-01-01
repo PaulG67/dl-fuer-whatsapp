@@ -76,6 +76,29 @@ function setupShareHelp() {
   }
 }
 
+function setupShortcutDownload() {
+  const link = $("ios-shortcut");
+  const wait = $("shortcut-wait");
+  if (!link || !wait) return;
+  const reset = () => {
+    link.classList.remove("waiting");
+    link.removeAttribute("aria-busy");
+    link.textContent = "Signierten Kurzbefehl laden";
+    wait.classList.add("hidden");
+  };
+  link.addEventListener("click", (event) => {
+    if (link.classList.contains("waiting")) {
+      event.preventDefault();
+      return;
+    }
+    link.classList.add("waiting");
+    link.setAttribute("aria-busy", "true");
+    link.textContent = "Bitte warten…";
+    wait.classList.remove("hidden");
+  });
+  window.addEventListener("pageshow", reset);
+}
+
 function setStatus(text, kind) {
   const el = $("status");
   el.textContent = text || "";
@@ -614,6 +637,7 @@ $("save-own-password").addEventListener("click", async () => {
 });
 
 setupShareHelp();
+setupShortcutDownload();
 applySharedLink();
 loadSession()
   .then(() => {

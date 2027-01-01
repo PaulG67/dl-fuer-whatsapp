@@ -87,6 +87,7 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     html = page.get_data(as_text=True)
     assert "iPhone-Kurzbefehl" in html
     assert "Signierten Kurzbefehl laden" in html
+    assert "Bitte warten. Der Kurzbefehl wird signiert" in html
 
 
 def test_rejects_bad_url(tmp_path, monkeypatch):

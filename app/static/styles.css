@@ -219,6 +219,10 @@ a.btn {
   align-items: center;
   text-decoration: none;
 }
+a.btn.waiting {
+  opacity: .7;
+  pointer-events: none;
+}
 #shortcut-settings code { word-break: break-all; }
 .formats { display: grid; gap: .55rem; }
 .choice {
