@@ -51,6 +51,8 @@ def test_settings_roundtrip(tmp_path, monkeypatch):
     assert "viewport-fit=cover" in html
     assert "/static/styles.css" in html
     assert "/static/app.js" in html
+    assert ">Teilen<" in html
+    assert "An WhatsApp teilen" not in html
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert b"--accent: #0f7d96" in css.data

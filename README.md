@@ -77,7 +77,7 @@ Im LAN darf der Issuer eine private HTTP-Adresse sein. Sonst HTTPS.
 1. In Instagram oder einer anderen App **Link kopieren**
 2. In der Web-UI einfügen
 3. Format wählen und **Herunterladen**
-4. **Datei speichern** oder **An WhatsApp teilen**
+4. **Datei speichern** oder **Teilen**
 
 Auf dem iPhone und anderen Handys kann der Browser die Datei an WhatsApp übergeben, wenn die Seite über HTTPS läuft. Im normalen Heimnetz speichert **Teilen** die Datei; danach in WhatsApp als Anhang senden.
 

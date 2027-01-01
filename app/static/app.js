@@ -198,14 +198,75 @@ async function loadUsers() {
   }));
 }
 
-async function pasteUrl() {
-  try {
-    const text = await navigator.clipboard.readText();
-    if (text) $("url").value = text.trim();
-  } catch (err) {
-    $("url").focus();
-    setStatus("Zwischenablage nicht lesbar. Bitte den Link selbst einfügen.", "err");
+function clipboardTextFromHtml(html) {
+  const box = document.createElement("div");
+  box.innerHTML = html || "";
+  return (box.textContent || "").trim();
+}
+
+async function readClipboardItems() {
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    for (const type of ["text/plain", "text/uri-list", "public.url", "text/html"]) {
+      if (!item.types.includes(type)) continue;
+      const raw = await (await item.getType(type)).text();
+      const text = type === "text/html" ? clipboardTextFromHtml(raw) : String(raw || "").trim();
+      if (text) return text;
+    }
   }
+  return "";
+}
+
+async function readClipboardText() {
+  const clipboard = navigator.clipboard;
+  if (!clipboard) throw new Error("clipboard-unavailable");
+  const attempts = [];
+  if (typeof clipboard.readText === "function") {
+    attempts.push(clipboard.readText().then((value) => String(value || "").trim()).catch(() => ""));
+  }
+  if (typeof clipboard.read === "function") {
+    attempts.push(readClipboardItems().catch(() => ""));
+  }
+  if (!attempts.length) throw new Error("clipboard-unavailable");
+  return await new Promise((resolve) => {
+    let left = attempts.length;
+    let found = "";
+    attempts.forEach((attempt) => {
+      attempt.then((value) => {
+        if (value && !found) {
+          found = value;
+          resolve(value);
+        }
+      }).finally(() => {
+        left -= 1;
+        if (!left && !found) resolve("");
+      });
+    });
+  });
+}
+
+function pasteIntoField(text) {
+  const field = $("url");
+  field.value = String(text || "").trim();
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.focus();
+  return !!field.value;
+}
+
+async function pasteUrl() {
+  const field = $("url");
+  try {
+    const text = await readClipboardText();
+    if (pasteIntoField(text)) {
+      setStatus("Link eingefügt.", "ok");
+      return;
+    }
+  } catch (err) {
+    // Weiter mit dem Einfügen im Feld, das auf dem iPhone zuverlässig geht.
+  }
+  field.focus();
+  field.select();
+  setStatus("Tippe ins Feld und wähle Einfügen.", "err");
 }
 
 async function preview() {
